@@ -22,7 +22,8 @@ export function BlockEditor({ blockId }: Props) {
 
   const type = findType(block, blockState.typeId);
   const customName = customProfileLabel(catalog, block.id, block.types, type.id);
-  const params = activeParams(block, blockState.typeId);
+  const unsupportedParamIds = blockState.unsupportedParamIds;
+  const params = activeParams(block, blockState.typeId).filter((spec) => !unsupportedParamIds?.includes(spec.id));
   const isBigList = block.types.length > 6;
 
   return (

@@ -834,6 +834,34 @@ export function isCommandReply(bytes: readonly number[], request: readonly numbe
   return !!reply && !!req && reply.direction === 'reply' && reply.seq === req.seq && reply.opcode === req.opcode;
 }
 
+/** `buildChainOrderPrimeSysEx`'s reply carries, as its last two payload bytes, a firmware
+ * build/revision marker that differs by firmware version — confirmed on real hardware 2026-11-21
+ * across all 4 of the user's own `.fmu` builds, each flashed onto a real pedal and probed in
+ * isolation (bypassing ToneCommand): `[0x03, 0x08]` on firmware 1.10, 1.11 AND 1.12 (none of which
+ * have Synth Mode), `[0x07, 0x0b]` on firmware 1.2 (which does). The two bytes don't decode to the
+ * human-readable "1.12"/"1.2" version string — they're an internal counter, not meant to be shown
+ * to the user — but they're read unconditionally on every connection before any feature-specific
+ * query, so they work as a general capability signature rather than a probe specific to Synth
+ * Mode. */
+export type FirmwareCapabilitySignature = readonly [number, number];
+
+/** Signatures confirmed (on real hardware) to lack Synth Mode. Anything else — including an
+ * unrecognized signature, which could be a newer firmware this list hasn't caught up with yet —
+ * is treated as Synth-Mode-capable: never hide a feature a device might actually support. */
+const SIGNATURES_WITHOUT_SYNTH_MODE: ReadonlySet<string> = new Set(['3,8']);
+
+export function synthModeSupported(signature: FirmwareCapabilitySignature | null): boolean {
+  return signature === null || !SIGNATURES_WITHOUT_SYNTH_MODE.has(signature.join(','));
+}
+
+/** Parses `buildChainOrderPrimeSysEx`'s reply into its capability signature (see above), or `null`
+ * if `bytes` isn't that reply. */
+export function parseFirmwareCapabilitySignature(bytes: readonly number[]): FirmwareCapabilitySignature | null {
+  const msg = parseCommandMessage(bytes);
+  if (!msg || msg.direction !== 'reply' || msg.opcode !== SET_FIELD_OPCODE || msg.payload.length < 2) return null;
+  return [msg.payload[msg.payload.length - 2], msg.payload[msg.payload.length - 1]];
+}
+
 export interface StorageInfo {
   /** The five raw u32 values. Only `[2]` (slot count) and `[4]` (last-written slot) have a
    * known meaning — see the docs. */

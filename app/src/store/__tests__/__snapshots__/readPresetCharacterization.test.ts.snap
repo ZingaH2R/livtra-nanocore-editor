@@ -25,6 +25,7 @@ exports[`readPresetFromDevice (characterization, real captured frames) > decodes
         "treble": 7.799999713897705,
       },
       "typeId": 0,
+      "unsupportedParamIds": undefined,
     },
     "cab": {
       "on": true,
@@ -34,6 +35,9 @@ exports[`readPresetFromDevice (characterization, real captured frames) > decodes
         "low_cut": 117.46189881604863,
       },
       "typeId": 0,
+      "unsupportedParamIds": [
+        "level",
+      ],
     },
     "del": {
       "on": false,
@@ -44,6 +48,7 @@ exports[`readPresetFromDevice (characterization, real captured frames) > decodes
         "mix": 60.00000238418579,
       },
       "typeId": 0,
+      "unsupportedParamIds": undefined,
     },
     "eq": {
       "on": false,
@@ -54,6 +59,7 @@ exports[`readPresetFromDevice (characterization, real captured frames) > decodes
         "mid": 0,
       },
       "typeId": 0,
+      "unsupportedParamIds": undefined,
     },
     "fx1": {
       "on": true,
@@ -66,6 +72,7 @@ exports[`readPresetFromDevice (characterization, real captured frames) > decodes
         "release": 129.99999523162842,
       },
       "typeId": 3,
+      "unsupportedParamIds": undefined,
     },
     "fx2": {
       "on": false,
@@ -75,6 +82,7 @@ exports[`readPresetFromDevice (characterization, real captured frames) > decodes
         "tone": 50,
       },
       "typeId": 0,
+      "unsupportedParamIds": undefined,
     },
     "mod": {
       "on": true,
@@ -83,6 +91,7 @@ exports[`readPresetFromDevice (characterization, real captured frames) > decodes
         "rate": 1.4831999826431275,
       },
       "typeId": 0,
+      "unsupportedParamIds": undefined,
     },
     "rev": {
       "on": true,
@@ -94,6 +103,7 @@ exports[`readPresetFromDevice (characterization, real captured frames) > decodes
         "tone": 79.00000214576721,
       },
       "typeId": 1,
+      "unsupportedParamIds": undefined,
     },
     "synth": {
       "on": false,
@@ -136,6 +146,7 @@ exports[`readPresetFromDevice (characterization, real captured frames) > decodes
         "treble": 7.799999713897705,
       },
       "typeId": 0,
+      "unsupportedParamIds": undefined,
     },
     "cab": {
       "on": true,
@@ -145,6 +156,9 @@ exports[`readPresetFromDevice (characterization, real captured frames) > decodes
         "low_cut": 117.46189881604863,
       },
       "typeId": 0,
+      "unsupportedParamIds": [
+        "level",
+      ],
     },
     "del": {
       "on": false,
@@ -155,6 +169,7 @@ exports[`readPresetFromDevice (characterization, real captured frames) > decodes
         "mix": 60.00000238418579,
       },
       "typeId": 0,
+      "unsupportedParamIds": undefined,
     },
     "eq": {
       "on": false,
@@ -165,6 +180,7 @@ exports[`readPresetFromDevice (characterization, real captured frames) > decodes
         "mid": 0,
       },
       "typeId": 0,
+      "unsupportedParamIds": undefined,
     },
     "fx1": {
       "on": true,
@@ -177,6 +193,7 @@ exports[`readPresetFromDevice (characterization, real captured frames) > decodes
         "release": 129.99999523162842,
       },
       "typeId": 3,
+      "unsupportedParamIds": undefined,
     },
     "fx2": {
       "on": true,
@@ -186,6 +203,7 @@ exports[`readPresetFromDevice (characterization, real captured frames) > decodes
         "tone": 50,
       },
       "typeId": 7,
+      "unsupportedParamIds": undefined,
     },
     "mod": {
       "on": true,
@@ -194,6 +212,7 @@ exports[`readPresetFromDevice (characterization, real captured frames) > decodes
         "rate": 1.4831999826431275,
       },
       "typeId": 0,
+      "unsupportedParamIds": undefined,
     },
     "rev": {
       "on": true,
@@ -205,6 +224,7 @@ exports[`readPresetFromDevice (characterization, real captured frames) > decodes
         "tone": 79.00000214576721,
       },
       "typeId": 1,
+      "unsupportedParamIds": undefined,
     },
     "synth": {
       "on": false,

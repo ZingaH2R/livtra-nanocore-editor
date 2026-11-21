@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import type { DragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { findBlock } from '@nanocore/protocol';
+import { findBlock, synthModeSupported } from '@nanocore/protocol';
 import { usePatchStore } from '../store/patchStore';
 import { Icon } from './Icon';
 
@@ -30,6 +30,8 @@ export function ChainView({ selected, onSelect }: Props) {
   const chainOrder = usePatchStore((s) => s.chainOrder);
   const setChainOrder = usePatchStore((s) => s.setChainOrder);
   const setBlockOn = usePatchStore((s) => s.setBlockOn);
+  const firmwareCapability = usePatchStore((s) => s.firmwareCapability);
+  const synthSupported = synthModeSupported(firmwareCapability);
 
   const synthOn = patch.synth?.on ?? false;
   const visibleChain = useMemo(() => (synthOn ? chainOrder.filter((id) => !HIDDEN_WHEN_SYNTH_ON.includes(id)) : chainOrder), [synthOn, chainOrder]);
@@ -81,18 +83,20 @@ export function ChainView({ selected, onSelect }: Props) {
 
   return (
     <div className="chain-view-wrapper">
-      <label className="chain-view__mode-toggle">
-        <span>{t('synth.title', 'Synth Mode')}</span>
-        <input
-          type="checkbox"
-          className="visually-hidden"
-          checked={synthOn}
-          onChange={(e) => setBlockOn('synth', e.target.checked)}
-        />
-        <span className={`pill ${synthOn ? 'pill--on' : ''}`} aria-hidden>
-          {synthOn ? t('block.on', 'On') : t('block.off', 'Off')}
-        </span>
-      </label>
+      {synthSupported && (
+        <label className="chain-view__mode-toggle">
+          <span>{t('synth.title', 'Synth Mode')}</span>
+          <input
+            type="checkbox"
+            className="visually-hidden"
+            checked={synthOn}
+            onChange={(e) => setBlockOn('synth', e.target.checked)}
+          />
+          <span className={`pill ${synthOn ? 'pill--on' : ''}`} aria-hidden>
+            {synthOn ? t('block.on', 'On') : t('block.off', 'Off')}
+          </span>
+        </label>
+      )}
 
       <nav className="chain-view" aria-label={t('nav.chain', 'Effect Chain')}>
         {synthOn && (

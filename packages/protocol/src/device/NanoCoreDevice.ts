@@ -20,8 +20,10 @@ import {
   isGlobalSettingsResponse,
   isSavePresetResponse,
   parseCommandMessage,
+  parseFirmwareCapabilitySignature,
   parseReadPresetWindow,
 } from '../midi/sysex';
+import type { FirmwareCapabilitySignature } from '../midi/sysex';
 import type { ProfileCatalogRecord } from '../midi/sysex';
 import type { BlockSpec, EffectType, ParamSpec } from '../data/types';
 import { parseGlobalSettingsResponse, parsePresetName } from '../midi/presetReader';
@@ -321,6 +323,15 @@ export class NanoCoreDevice {
       names.push(reply ? parsePresetName(reply) : null);
     }
     return names;
+  }
+
+  /** Queries the device's firmware capability signature (see `parseFirmwareCapabilitySignature`'s
+   * doc comment) by reusing the chain-order "prime" request every connection already sends —
+   * `null` if the device doesn't answer (Simulator, dropped connection). */
+  async readFirmwareCapability(): Promise<FirmwareCapabilitySignature | null> {
+    const request = buildChainOrderPrimeSysEx();
+    const response = await this.request(request, (bytes) => isCommandReply(bytes, request), 'Read firmware capability');
+    return response ? parseFirmwareCapabilitySignature(response) : null;
   }
 
   /** Reads the device-wide settings (Wireless, Loopback, Input Gain, volumes, MIDI channel). */

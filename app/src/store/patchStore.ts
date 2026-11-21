@@ -13,6 +13,7 @@ import {
   validatePatch,
 } from '@nanocore/protocol';
 import type {
+  FirmwareCapabilitySignature,
   GlobalSettings,
   MidiPortInfo,
   MidiTransport,
@@ -115,6 +116,7 @@ function readDeviceOnConnect(get: () => PatchStore): void {
     .then(() => get().readProfileCatalog())
     .then(() => get().readIrCatalog());
   void get().pollGlobalSettings();
+  void get().pollFirmwareCapability();
 }
 
 function startLive(
@@ -208,6 +210,12 @@ interface PatchStore {
    * (`parsePresetName`), or `null` before the first successful read / if it couldn't be decoded.
    * Display-only — not part of `patch` and not sent back to the device. */
   activeSlotName: string | null;
+  /** The device's firmware capability signature (see `midi/sysex.ts`'s
+   * `parseFirmwareCapabilitySignature`), read once on connect — `null` before that read / if the
+   * device didn't answer (Simulator, older firmware that still answers but whose signature isn't
+   * one we've captured, or a dropped connection). Used only to gate Synth Mode's UI via
+   * `synthModeSupported`; not shown to the user as a version string (the bytes aren't one). */
+  firmwareCapability: FirmwareCapabilitySignature | null;
   /** The device's AMP/FX2 profile-slot catalog (38 records, read-only `0x36` reads) — `null` until
    * `readProfileCatalog` succeeds; cleared on disconnect. */
   profileCatalog: ProfileCatalogRecord[] | null;
@@ -265,6 +273,9 @@ interface PatchStore {
    * output; resolves without changing anything on timeout. Called automatically by
    * `connectDevice`; also safe to call by hand. */
   pollGlobalSettings: () => Promise<void>;
+  /** Reads `firmwareCapability` back from the device. A no-op if there's no connected output;
+   * resolves without changing anything on timeout. Called automatically by `connectDevice`. */
+  pollFirmwareCapability: () => Promise<void>;
   /** Sets one global setting on the device (opcode `0x66`) and updates `globalSettings` from its
    * response. `fieldId` from `midi/sysex.ts`'s `GLOBAL_SETTING_FIELD`; `value` already encoded
    * per that field (Input Gain is signed 7-bit two's complement — see that constant's doc
@@ -369,6 +380,7 @@ export const usePatchStore = create<PatchStore>((set, get) => ({
   chainOrder: nanocoreSpec.blocks.map((b) => b.id),
   activeSlot: ACTIVE_PRESET_SLOT,
   activeSlotName: null,
+  firmwareCapability: null,
   profileCatalog: null,
   irCatalog: null,
   presetNames: loadDevicePresetNames(),
@@ -493,7 +505,14 @@ export const usePatchStore = create<PatchStore>((set, get) => ({
   disconnectDevice: () => {
     stopLiveSession?.();
     stopLiveSession = null;
-    set((s) => ({ connection: { ...s.connection, connected: false, autoConnected: false }, activeSlotName: null, profileCatalog: null, irCatalog: null, globalSettings: null }));
+    set((s) => ({
+      connection: { ...s.connection, connected: false, autoConnected: false },
+      activeSlotName: null,
+      firmwareCapability: null,
+      profileCatalog: null,
+      irCatalog: null,
+      globalSettings: null,
+    }));
   },
 
   disconnectBluetooth: () => {
@@ -504,6 +523,7 @@ export const usePatchStore = create<PatchStore>((set, get) => ({
       set((s) => ({
         connection: { ...s.connection, outputs: [], outputId: null, connected: false, autoConnected: false, ready: false },
         activeSlotName: null,
+        firmwareCapability: null,
         profileCatalog: null,
         irCatalog: null,
         globalSettings: null,
@@ -538,6 +558,11 @@ export const usePatchStore = create<PatchStore>((set, get) => ({
     if (globalSettings) set({ globalSettings });
   },
 
+  pollFirmwareCapability: async () => {
+    const firmwareCapability = await deviceFor(get())?.readFirmwareCapability();
+    if (firmwareCapability) set({ firmwareCapability });
+  },
+
   setGlobalSetting: async (fieldId, value) => {
     const globalSettings = await deviceFor(get())?.setGlobalSetting(fieldId, value);
     if (globalSettings) set({ globalSettings });
@@ -565,7 +590,17 @@ export const usePatchStore = create<PatchStore>((set, get) => ({
         activePresetDirty: true,
       };
     });
-    deviceFor(get())?.sendBlockType(blockId, typeId);
+    const device = deviceFor(get());
+    device?.sendBlockType(blockId, typeId);
+    if (device) {
+      // A type the connected firmware doesn't support is silently rejected by the device —
+      // confirmed on real hardware: DEL's "Duck" type-change is a no-op on firmware 1.10, the
+      // device just keeps reporting its previous type. Re-reading shortly after corrects the
+      // optimistic update above to whatever the device actually did, rather than the UI trusting a
+      // change that never really happened. No firmware-version table needed — this handles any
+      // unsupported type, on any firmware, the same way.
+      setTimeout(() => void get().readPresetFromDevice(), 250);
+    }
   },
 
   setParam: (blockId, paramId, value) => {

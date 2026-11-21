@@ -24,9 +24,23 @@ export interface DeviceSnapshot {
     /** Display-only preset name; `null` when it couldn't be decoded. */
     name: string | null;
     decodedParams: Map<string, DecodedBlockParams>;
+    /** Per-block param count from the 0x41 SAVED read alone, before any live overlay — the
+     * reliable source for "does this firmware have this parameter at all" (see
+     * `applySnapshotToPatch`'s `unsupportedParamIds`). The live 0x63 overlay can legitimately
+     * report fewer values than a param really has (confirmed in a real capture: right after a type
+     * change, FX2 Drive's live reply held only 1 of its 3 params, while the same slot's SAVED read
+     * had all 3) — a transient/timing thing, not a sign the firmware lacks that parameter — so it
+     * isn't used for this determination. */
+    savedParamCounts: Map<string, number>;
     parsed: ParsedPresetTypes;
   };
 }
+
+/** FX2 types confirmed (see `midi/presetReader.ts`'s `DecodedBlockParams.values` doc comment) to
+ * structurally pin and omit their own last parameter from every live/saved decode, regardless of
+ * firmware — a decoded list one short of the full param count here is normal, not a sign the
+ * device's firmware lacks that parameter. */
+const PINS_LAST_PARAM: ReadonlySet<string> = new Set(['pitch', 'envelope_wah', 'wah']);
 
 /** Slot to read: the live profile's own slot number when it parses (the reliable source — the
  * tracked `activeSlot` only updates from the 0x01 push, and a missed push would leave every
@@ -55,7 +69,9 @@ export function buildSnapshot(
   // ordinary use of the device does all the time) shows up as stale saved values otherwise.
   // `parsed` is the last-resort fallback: its AMP/CAB model indices (page-2 footer) and its
   // ampOn/cabOn/eqOn fill in only when NEITHER decoder produced anything for a given block.
-  const decodedParams = new Map(decodePresetParamValues(page1, page2).map((b) => [b.blockId, b]));
+  const savedParams = decodePresetParamValues(page1, page2);
+  const savedParamCounts = new Map(savedParams.map((b) => [b.blockId, b.values.length]));
+  const decodedParams = new Map(savedParams.map((b) => [b.blockId, b]));
   if (ampProfile) {
     for (const live of decodeLiveBlockParams(ampProfile)) {
       // AMP/CAB are the one exception: confirmed 2026-09-13 that their live "model" byte never
@@ -72,7 +88,7 @@ export function buildSnapshot(
     }
   }
 
-  return { chainOrder, name: parsePresetName(page1), decodedParams, parsed };
+  return { chainOrder, name: parsePresetName(page1), decodedParams, savedParamCounts, parsed };
 }
 
 /** Merges a snapshot's block state (type, on/off, every decoded param) into `patch`, returning a
@@ -81,7 +97,7 @@ export function applySnapshotToPatch(
   patch: PatchState,
   state: NonNullable<DeviceSnapshot['state']>,
 ): PatchState {
-  const { decodedParams, parsed } = state;
+  const { decodedParams, savedParamCounts, parsed } = state;
   // Type id from the stream's `variant` byte. REV's serialization skips internal id 4, so ids
   // >= 5 shift down one to line up with the editor's documented CC ids (see
   // docs/MIDI_MAPPING_NOTES.md's REV notes). Fall back to parseReadPresetResponse only when the
@@ -121,6 +137,7 @@ export function applySnapshotToPatch(
         // the device's own order). A decoded list shorter than the param list is normal for a
         // few FX2 types that pin and omit their last param — those keep their prior value.
         const decoded = decodedParams.get(blockId);
+        let unsupportedParamIds: string[] | undefined;
         if (decoded) {
           const specs = activeParams(spec, typeId);
           decoded.values.forEach((normalized, i) => {
@@ -128,8 +145,23 @@ export function applySnapshotToPatch(
             if (!p) return;
             params[p.id] = p.kind === 'range' ? normalizedToReal(p.min, p.max, normalized, p.curve) : normalized;
           });
+          // A trailing spec the SAVED (0x41) read's own param count never reached: on current
+          // firmware this only happens for `PINS_LAST_PARAM`'s one-param-always-omitted types (not
+          // a firmware gap — see that constant's doc comment); anything beyond that threshold is
+          // the device's firmware genuinely not having that parameter yet (confirmed on real
+          // hardware 2026-11-21: CAB's Output Level is absent from the count on firmware 1.10,
+          // present from 1.12 on). Uses `savedParamCounts`, not `decoded.values.length` — the LIVE
+          // 0x63 overlay's count can legitimately be shorter for unrelated, transient reasons.
+          const savedCount = savedParamCounts.get(blockId);
+          if (savedCount !== undefined) {
+            const omitsLast = type.slug !== undefined && PINS_LAST_PARAM.has(type.slug);
+            const expectedCount = specs.length - (omitsLast ? 1 : 0);
+            if (savedCount < expectedCount) {
+              unsupportedParamIds = specs.slice(savedCount).map((p) => p.id);
+            }
+          }
         }
-        block = { ...block, typeId, params };
+        block = { ...block, typeId, params, unsupportedParamIds };
       } catch {
         // Unrecognized type-id (e.g. the REV -1 correction landing outside the known range) —
         // leave this block's patch state as it was rather than guess.
