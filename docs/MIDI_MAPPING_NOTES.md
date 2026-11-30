@@ -1264,16 +1264,20 @@ independently confirmed against the real NanoCore (CC sends cross-checked agains
   reader would mistake for the opcode. No protocol difference between NanoCore and Mosaic here,
   and nothing to change in this project's own decoders.
 
-## Firmware 1.3.5 changes (confirmed on real hardware, 2026-11-12)
+## New effect types added through firmware 1.2 (confirmed on real hardware, 2026-11-12)
 
-User updated ToneCommand/firmware to 1.3.5, which added 17 new effect types — 8 in FX1 (4 total ->
-12) and 9 in FX2 (12 total -> 21). Two separate gaps had to be closed to support them: naming/
+User updated ToneCommand (to its own v1.3.5) and the pedal's firmware (to 1.2), which together
+brought 17 new effect types — 8 in FX1 (4 total ->
+12) and 9 in FX2 (12 total -> 21). These accumulated across more than one firmware update (e.g.
+Motion Wah is a firmware-1.10 addition, Peak/Parallel Comp and Classic/Retro/Bass Wah are
+firmware-1.2 — see the official changelog), not all from a single release; "1.3.5" is ToneCommand's
+own app version, unrelated to the pedal's own "1.xx" firmware numbering, and doesn't belong in this
+section's name. Two separate gaps had to be closed to support them: naming/
 mapping the new types themselves, and finding the real mechanism this editor needed to *select* a
 type and set its params, since every previous type-select path in this codebase went through CC
 (`typeCC`) or was never implemented for arbitrary type switching at all.
 
-**Type selection is SysEx, not CC — found via live Frida/CoreMIDI capture of ToneCommand 1.3.5
-itself** (same bottom-up ad-hoc-codesign + `MIDISend*` hooking method as this file's other SysEx
+**Type selection is SysEx, not CC — found via live Frida/CoreMIDI capture of ToneCommand itself** (same bottom-up ad-hoc-codesign + `MIDISend*` hooking method as this file's other SysEx
 findings). Real traffic shows a single opcode-`0x6d` message, subcommand `0x02`:
 `[0x02, blockId, typeId, paramCount, ...paramCount × float32LE]` (7-bit-safe packed, see
 `buildSetBlockTypeSysEx` in `midi/sysex.ts`) — one message both assigns the type AND seeds its own
@@ -1285,7 +1289,7 @@ screen mismatches until the priming message was added. `NanoCoreDevice.sendBlock
 the prime unconditionally before every non-AMP/CAB type change.
 
 **New type ids and params**, confirmed by live capture cross-checked against direct device-screen
-reads (not assumed from the manual, which doesn't cover 1.3.5 at all):
+reads (not assumed from the manual, which doesn't cover firmware 1.2 at all):
 
 - **FX1** (ids 4-11): Env Wah(4), Wah(5), Motion Wah(6), Peak Comp(7), Parallel Comp(8), Classic
   Wah(9), Retro Wah(10), Bass Wah(11). An initial screen-read-while-cycling-CC pass mis-ordered
@@ -1299,8 +1303,8 @@ reads (not assumed from the manual, which doesn't cover 1.3.5 at all):
 - **FX2** (ids 12-20 newly mapped on top of the existing 0-11): id 12 is plain **Gate** (an earlier
   guess called it "Gate Wah" — wrong; floats match FX1's Gate exactly). ids 13-20 mirror FX1's
   Peak/Parallel Comp and Classic/Retro/Bass Wah with the same params. CC68-73 (Position/Low Freq/
-  High Freq/Mix for the wah family) confirmed live and found to extend to **every** FX2 type in
-  1.3.5, not just the three previously documented (Pitch/Envelope Wah/Wah) — see "Routing
+  High Freq/Mix for the wah family) confirmed live and found to extend to **every** FX2 type added
+  here, not just the three previously documented (Pitch/Envelope Wah/Wah) — see "Routing
   conflicts" section above, now updated. These CCs are reference-only: this editor's own edits
   never send them (see next section).
 - **Bonus fix found while re-verifying FX2's existing types**: Range/XAC/Fiman (ids 5-7, the boost
@@ -1311,7 +1315,7 @@ reads (not assumed from the manual, which doesn't cover 1.3.5 at all):
 **This editor edits everything via SysEx, never CC — confirmed and closed as a real architectural
 rule, not just a convention.** Two separate CC exceptions previously existed and were both closed
 this session, each after direct user correction:
-- FX2's new 1.3.5 types were initially wired to send CC68-73 for their wah params directly from
+- FX2's new firmware-1.2 types were initially wired to send CC68-73 for their wah params directly from
   `sendParam`. Corrected: `NanoCoreDevice.sendParam`/`sendFullPatch` now always send every
   `type.params` value via `buildSetParamValueSysEx` (opcode `0x6d`, subcommand `0x01`,
   `[0x01, blockId, paramIndex, floatLE]`), regardless of whether the param spec carries a `cc`.
@@ -1341,7 +1345,8 @@ fact is the block numbering and one new field id:
 - **Enable/disable**: opcode `0x6d`, field `0x0a` (`SYSEX_FIELD.SYNTH_ENABLE`,
   `buildBlockEnableSysEx`), value `1`/`0`. No CC exists for this at all, unlike every other
   block's on/off CC.
-- **Voice select**: the same `buildSetBlockTypeSysEx` mechanism "Firmware 1.3.5 changes" above
+- **Voice select**: the same `buildSetBlockTypeSysEx` mechanism "New effect types added through
+  firmware 1.2" above
   describes, blockId **10**.
 - **Per-voice parameters**: the same `buildSetParamValueSysEx` mechanism, same blockId.
 

@@ -29,7 +29,7 @@ stacks above the effect chain instead of sitting beside it.
 
 ## Status
 
-**Verified against a real NanoCore** (firmware 1.04 through 1.3.5) — see
+**Verified against a real NanoCore** (firmware 1.04 through 1.2) — see
 [`docs/HARDWARE_VERIFICATION.md`](docs/HARDWARE_VERIFICATION.md) for the full
 checklist and [`docs/MIDI_MAPPING_NOTES.md`](docs/MIDI_MAPPING_NOTES.md) for
 the detailed findings log (a few range/typo fixes were needed along the way).
@@ -45,7 +45,7 @@ connection. See MIDI_MAPPING_NOTES.md for the full diagnosis story.
 
 **This editor edits everything via SysEx, never CC.** The CC map (on/off,
 type-select, every parameter) is taken directly from Livtra's own
-documentation and, for firmware 1.3.5's additions, independently confirmed on
+documentation and, for firmware 1.2's additions, independently confirmed on
 real hardware — but a live capture of the official ToneCommand app's own
 traffic (2026-11) showed it never actually sends any of those CCs itself to
 *edit* anything, type-select or parameter alike: SysEx is the pedal's real
@@ -66,7 +66,9 @@ USB/BT Volume, MIDI Channel) are live the same way — see Known limitations
 below. The tuner's reference pitch is the one remaining setting with no
 documented CC or known SysEx equivalent, still shown as reference-only.
 
-**Firmware 1.3.5** added 17 new effect types across FX1 (8 new, 12 total) and
+**17 new effect types**, added across firmware updates through 1.2 (not all in
+one release — e.g. Motion Wah is a firmware-1.10 addition, Peak/Parallel Comp
+and Classic/Retro/Bass Wah are firmware-1.2), across FX1 (8 new, 12 total) and
 FX2 (9 new, 21 total) — all named and selectable, with real parameter
 names/ranges/defaults confirmed on hardware for most of them (Peak Comp,
 Parallel Comp, Classic/Retro/Bass Wah); see `docs/MIDI_MAPPING_NOTES.md` for
@@ -338,13 +340,19 @@ setting Shape/Mix/Level or the rest of your patch.
   the device's own panel does, so there's no traffic to reverse-engineer.
 - CC68-73 are **shared** between MOD and whatever FX2 type is currently
   active (confirmed on real hardware to extend to every FX2 type, including
-  firmware 1.3.5's new ones, not just Pitch/Envelope Wah/Wah); the editor
+  the ones added through firmware 1.2, not just Pitch/Envelope Wah/Wah); the editor
   warns when this conflict is live in the current patch. This editor's own
   edits don't go through these CCs at all (see Status above), so the
   conflict only matters for external gear sending CC directly.
-- The **installed firmware version** can't be read over MIDI — it shows only on
-  the pedal's own screen. The About section explains updating with Livtra's own
-  updater (ToneCommand Editor / Upgrader); this editor never writes firmware.
+- The **installed firmware version as a human-readable string** (e.g. "1.2")
+  can't be read over MIDI — it shows only on the pedal's own screen. The
+  editor does read an opaque capability signature over SysEx on every
+  connection (confirmed on real hardware across firmware 1.10/1.11/1.12/1.2)
+  to detect whether the connected pedal supports Synth Mode, but this
+  signature isn't a version number and isn't shown anywhere in the UI — see
+  `midi/sysex.ts`'s `parseFirmwareCapabilitySignature`. The About section
+  explains updating with Livtra's own updater (ToneCommand Editor /
+  Upgrader); this editor never writes firmware.
 - **An FX2 profile upload's final "apply" step always fails** on real hardware (confirmed
   2026-11-20, every FX2 slot) — the data is still written and verified correctly, and the upload
   still reports success, but it isn't established whether the pedal needs an extra nudge to play
