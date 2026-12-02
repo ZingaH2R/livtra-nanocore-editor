@@ -85,6 +85,13 @@ function sysexParamIndexFor(block: BlockSpec, type: EffectType, spec: ParamSpec)
   return spec.sysexParamIndex ?? typeIndex;
 }
 
+/** Minimum spacing between SysEx sends to the same parameter — found by comparing against a
+ * third-party NanoCore project's own write scheduler (25ms between SysEx sends): without this, a
+ * fast slider drag sends one uncoalesced SysEx message per pointer-move tick. The first value in a
+ * burst still goes out immediately; only ones that arrive before the gap elapses coalesce to the
+ * latest (see `NanoCoreDevice.throttledSend`). */
+const PARAM_SEND_GAP_MS = 25;
+
 /** One NanoCore on one MIDI output, driven through any `MidiTransport`. Holds no state besides
  * the connection coordinates — it never mutates a patch itself: `send*` methods put a change on
  * the wire, `read*` methods return what the device reports, and the caller (the web editor's
@@ -97,6 +104,8 @@ export class NanoCoreDevice {
   readonly outputId: string;
   /** MIDI channel (1-16) for CC and program-change messages; SysEx is channel-less. */
   channel: number;
+  /** Per-parameter throttle state for `throttledSend` — see `PARAM_SEND_GAP_MS`. */
+  private readonly paramSendState = new Map<string, { lastSentAt: number; timer: ReturnType<typeof setTimeout> | null; pending: (() => void) | null }>();
 
   constructor(transport: MidiTransport, outputId: string, channel: number = 1) {
     this.transport = transport;
@@ -140,7 +149,8 @@ export class NanoCoreDevice {
     }
   }
 
-  /** Sends one parameter value (real units) of a block currently set to `typeId`. */
+  /** Sends one parameter value (real units) of a block currently set to `typeId` — coalesced
+   * through `throttledSend` so a fast slider drag doesn't flood the device. */
   sendParam(blockId: string, typeId: number, paramId: string, value: number): void {
     const block = findBlock(blockId);
     const type = findType(block, typeId);
@@ -150,7 +160,37 @@ export class NanoCoreDevice {
     const sysexIndex = sysexParamIndexFor(block, type, spec);
     const normalized =
       spec.kind === 'range' ? realToNormalized(spec.min, spec.max, value, spec.curve) : value / Math.max(1, spec.options.length - 1);
-    this.transport.sendSysEx(this.outputId, buildSetParamValueSysEx(CHAIN_ORDER_BLOCK_IDS[blockId], sysexIndex, normalized), label);
+    this.throttledSend(`param:${blockId}:${sysexIndex}`, () =>
+      this.transport.sendSysEx(this.outputId, buildSetParamValueSysEx(CHAIN_ORDER_BLOCK_IDS[blockId], sysexIndex, normalized), label),
+    );
+  }
+
+  /** Coalesces repeated sends under the same `key` to at most one per `PARAM_SEND_GAP_MS`: the
+   * first call for a key fires immediately, later ones arriving before the gap elapses replace
+   * whatever was pending (only the latest value survives) and fire once it does. */
+  private throttledSend(key: string, send: () => void): void {
+    const now = Date.now();
+    let state = this.paramSendState.get(key);
+    if (!state) {
+      state = { lastSentAt: -Infinity, timer: null, pending: null };
+      this.paramSendState.set(key, state);
+    }
+    if (state.timer === null && now - state.lastSentAt >= PARAM_SEND_GAP_MS) {
+      state.lastSentAt = now;
+      send();
+      return;
+    }
+    state.pending = send;
+    if (state.timer === null) {
+      const wait = Math.max(0, PARAM_SEND_GAP_MS - (now - state.lastSentAt));
+      state.timer = setTimeout(() => {
+        state.timer = null;
+        state.lastSentAt = Date.now();
+        const run = state.pending;
+        state.pending = null;
+        run?.();
+      }, wait);
+    }
   }
 
   /** Sends one block's complete state (on/off, type + its default params, then every active
@@ -203,6 +243,13 @@ export class NanoCoreDevice {
   }
 
   recallProgram(program: number): void {
+    // A Bank Select to a non-zero bank makes the device ignore every later Program Change until
+    // CC0 and CC32 both return to 0 — this editor never sends Bank Select itself, but another
+    // MIDI source (external gear, the pedal's own state) landing it on a non-zero bank would
+    // otherwise make this call silently do nothing. Reset both before every recall, same as the
+    // standard MIDI bank-select convention.
+    this.transport.sendCC(this.outputId, this.channel, 0, 0, 'Bank select MSB -> 0 (before preset recall)');
+    this.transport.sendCC(this.outputId, this.channel, 32, 0, 'Bank select LSB -> 0 (before preset recall)');
     this.transport.sendProgramChange(this.outputId, this.channel, program, `Recall device preset ${program}`);
   }
 
