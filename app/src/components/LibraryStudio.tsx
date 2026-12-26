@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { nanocoreSpec } from '@nanocore/protocol';
 import './LibraryStudio.css';
 
@@ -6,6 +6,8 @@ type Recipe = {
   id: string; name: string; style: string; description: string;
   chain: string[]; status: 'creative'; note: string;
 };
+
+const SAVED_RECIPES_KEY = 'nanocore-editor.library.saved-recipes';
 
 const recipes: Recipe[] = [
   { id: 'drop-d-whammy', name: 'Drop D + Whammy feel', style: 'Pitch / Alternative', description: 'Un punto di partenza per riff con pitch-shift. Non replica un Whammy con controllo d’espressione nativo.', chain: ['FX2 · Pitch', 'MOD · Chorus'], status: 'creative', note: 'Valori e assegnazione expression da configurare e verificare sul dispositivo.' },
@@ -20,7 +22,17 @@ export function LibraryStudio() {
   const [blockFilter, setBlockFilter] = useState('all');
   const [selected, setSelected] = useState<{ blockId: string; typeId: number } | null>(null);
   const [recipe, setRecipe] = useState<Recipe | null>(null);
-  const [saved, setSaved] = useState<string[]>([]);
+  const [saved, setSaved] = useState<string[]>(() => {
+    try {
+      const value: unknown = JSON.parse(localStorage.getItem(SAVED_RECIPES_KEY) ?? '[]');
+      return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [];
+    } catch {
+      return [];
+    }
+  });
+  useEffect(() => {
+    try { localStorage.setItem(SAVED_RECIPES_KEY, JSON.stringify(saved)); } catch { /* storage may be unavailable */ }
+  }, [saved]);
   const effects = useMemo(() => nanocoreSpec.blocks.flatMap((block) =>
     block.types.map((type) => ({ blockId: block.id, blockName: block.name, typeId: type.id, type }))
   ).filter((item) =>
