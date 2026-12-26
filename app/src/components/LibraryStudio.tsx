@@ -8,6 +8,8 @@ type Recipe = {
 };
 
 const SAVED_RECIPES_KEY = 'nanocore-editor.library.saved-recipes';
+// Synth Mode is a separate firmware 1.2 mode, not one of the eight reorderable chain blocks.
+const libraryBlocks = [...nanocoreSpec.blocks, nanocoreSpec.synth];
 
 const recipes: Recipe[] = [
   { id: 'drop-d-whammy', name: 'Drop D + Whammy feel', style: 'Pitch / Alternative', description: 'Un punto di partenza per riff con pitch-shift. Non replica un Whammy con controllo d’espressione nativo.', chain: ['FX2 · Pitch', 'MOD · Chorus'], status: 'creative', note: 'Valori e assegnazione expression da configurare e verificare sul dispositivo.' },
@@ -33,7 +35,7 @@ export function LibraryStudio() {
   useEffect(() => {
     try { localStorage.setItem(SAVED_RECIPES_KEY, JSON.stringify(saved)); } catch { /* storage may be unavailable */ }
   }, [saved]);
-  const effects = useMemo(() => nanocoreSpec.blocks.flatMap((block) =>
+  const effects = useMemo(() => libraryBlocks.flatMap((block) =>
     block.types.map((type) => ({ blockId: block.id, blockName: block.name, typeId: type.id, type }))
   ).filter((item) =>
     (blockFilter === 'all' || item.blockId === blockFilter) &&
@@ -41,7 +43,7 @@ export function LibraryStudio() {
       (item.type.description ?? '').toLowerCase().includes(query.toLowerCase()))
   ), [query, blockFilter]);
   const detail = selected ? (() => {
-    const block = nanocoreSpec.blocks.find((item) => item.id === selected.blockId);
+    const block = libraryBlocks.find((item) => item.id === selected.blockId);
     const type = block?.types.find((item) => item.id === selected.typeId);
     return block && type ? { block, type, params: [...(block.commonParams ?? []), ...type.params] } : null;
   })() : null;
@@ -49,7 +51,7 @@ export function LibraryStudio() {
   return <section className="library-studio">
     <header className="library-studio__header">
       <div><p className="library-studio__eyebrow">NANOCORE ONLINE STUDIO · LIBRARY</p><h2 className="panel-title">Libreria effetti e ricette</h2>
-      <p className="panel-hint">Catalogo informativo separato dai controlli MIDI: nessuna modifica viene inviata al pedale da questa sezione.</p></div>
+      <p className="panel-hint">Catalogo informativo separato dai controlli MIDI: nessuna modifica viene inviata al pedale da questa sezione. Synth Mode è mostrato separatamente dalla catena a 8 blocchi.</p></div>
       <span className="library-studio__firmware">Profilo target: firmware 1.2</span>
     </header>
     <div className="library-studio__tabs">
@@ -61,7 +63,7 @@ export function LibraryStudio() {
         <div className="library-studio__filters">
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Cerca effetto o descrizione…" aria-label="Cerca effetto" />
           <select value={blockFilter} onChange={(e) => setBlockFilter(e.target.value)} aria-label="Filtra blocco">
-            <option value="all">Tutti i blocchi</option>{nanocoreSpec.blocks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            <option value="all">Tutti i blocchi</option>{libraryBlocks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
           </select>
         </div>
         <div className="library-studio__effect-list">
