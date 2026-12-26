@@ -1157,3 +1157,5 @@ input[type='checkbox'] {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+@import './components/LibraryStudio.css';
