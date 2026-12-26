@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { activeParams, findBlock, findType, nanocoreSpec } from '@nanocore/protocol';
+import { nanocoreSpec } from '@nanocore/protocol';
 import './LibraryStudio.css';
 
 type Recipe = {
@@ -29,9 +29,9 @@ export function LibraryStudio() {
       item.type.description.toLowerCase().includes(query.toLowerCase()))
   ), [query, blockFilter]);
   const detail = selected ? (() => {
-    const block = findBlock(selected.blockId);
-    const type = findType(block, selected.typeId);
-    return { block, type, params: activeParams(block, type.id) };
+    const block = nanocoreSpec.blocks.find((item) => item.id === selected.blockId);
+    const type = block?.types.find((item) => item.id === selected.typeId);
+    return block && type ? { block, type, params: [...(block.commonParams ?? []), ...type.params] } : null;
   })() : null;
 
   return <section className="library-studio">
@@ -65,9 +65,10 @@ export function LibraryStudio() {
           <div className="library-studio__detail-photo"><span>Foto prodotto non ancora verificata</span><small>Non mostriamo immagini generiche o attribuzioni non confermate.</small></div>
           <p className="library-studio__eyebrow">{detail.block.name} · TIPO {detail.type.id}</p>
           <h3>{detail.type.name}</h3><p>{detail.type.description || 'Descrizione non disponibile nella specifica.'}</p>
+          {detail.block.warning && <p className="library-studio__note">{detail.block.warning}</p>}
           {detail.type.note && <p className="library-studio__note">{detail.type.note}</p>}
           <h4>Parametri documentati nel catalogo</h4>
-          {detail.params.length ? <dl className="library-studio__params">{detail.params.map((p) => <div key={p.id}><dt>{p.label || p.id}</dt><dd>{p.kind === 'range' ? `${p.min} – ${p.max} ${p.unit || ''}` : 'Valore discreto'}</dd></div>)}</dl> : <p className="panel-hint">Nessun parametro esposto per questo tipo.</p>}
+          {detail.params.length ? <dl className="library-studio__params">{detail.params.map((p) => <div key={p.id}><dt>{p.label || p.id}</dt><dd>{p.kind === 'range' ? `${p.min} – ${p.max} ${p.unit || ''}` : p.options.join(' / ')}</dd></div>)}</dl> : <p className="panel-hint">Nessun parametro esposto per questo tipo.</p>}
           <p className="library-studio__source">Fonte tecnica: specifica dati del progetto. Associazione al prodotto reale e fotografia: da verificare.</p>
         </> : <div className="library-studio__empty"><h3>Seleziona un effetto</h3><p>Apri una scheda per consultare descrizione e parametri.</p></div>}
       </article>
