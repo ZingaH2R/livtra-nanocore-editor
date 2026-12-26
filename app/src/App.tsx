@@ -112,7 +112,7 @@ function App() {
             </>
           )}
           {tab === 'library' && <LibraryStudio />}
-          {tab === 'presets' && <PresetPanel />
+          {tab === 'presets' && <PresetPanel />}
           {tab === 'profiles' && <ProfilePanel />}
           {tab === 'global' && <GlobalSettingsPanel />}
           {tab === 'ccref' && <CCReferencePanel />}
