@@ -13,11 +13,12 @@ import { TunerPanel } from './components/TunerPanel';
 import { ActivityLog } from './components/ActivityLog';
 import { LanguageSwitcher } from './components/LanguageSwitcher';
 import { InfoPanel } from './components/InfoPanel';
+import { LibraryStudio } from './components/LibraryStudio';
 import { Icon } from './components/Icon';
 import { usePatchStore } from './store/patchStore';
 import { nanocoreSpec } from '@nanocore/protocol';
 
-type Tab = 'chain' | 'presets' | 'profiles' | 'global' | 'ccref' | 'tuner' | 'log' | 'info';
+type Tab = 'chain' | 'library' | 'presets' | 'profiles' | 'global' | 'ccref' | 'tuner' | 'log' | 'info';
 
 function App() {
   const { t } = useTranslation();
@@ -54,6 +55,7 @@ function App() {
 
   const tabs: { id: Tab; label: string }[] = [
     { id: 'chain', label: t('nav.chain', 'Effect Chain') },
+    { id: 'library', label: 'Library & Recipes' },
     { id: 'presets', label: t('nav.presets', 'Presets') },
     { id: 'profiles', label: t('nav.profiles', 'AMP/FX2 Profiles') },
     { id: 'global', label: t('nav.global', 'Global Settings') },
@@ -109,6 +111,7 @@ function App() {
               <BlockEditor blockId={selectedBlock} />
             </>
           )}
+          {tab === 'library' && <LibraryStudio />}
           {tab === 'presets' && <PresetPanel />}
           {tab === 'profiles' && <ProfilePanel />}
           {tab === 'global' && <GlobalSettingsPanel />}

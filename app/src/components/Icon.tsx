@@ -1,5 +1,6 @@
 import {
   Activity,
+  BookOpen,
   AudioWaveform,
   BrainCircuit,
   Cable,
@@ -32,6 +33,7 @@ const ICONS: Record<string, LucideIcon> = {
   tuner: Guitar,
   log: Activity,
   info: Info,
+  library: BookOpen,
 
   // Effect blocks
   fx1: FoldVertical, // gate / compressor: dynamics squeezed in
