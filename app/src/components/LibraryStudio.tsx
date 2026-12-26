@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { activeParams, findBlock, findType, nanocoreSpec } from '@nanocore/protocol';
+import './LibraryStudio.css';
 
 type Recipe = {
   id: string; name: string; style: string; description: string;
