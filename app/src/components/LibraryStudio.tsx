@@ -26,7 +26,7 @@ export function LibraryStudio() {
   ).filter((item) =>
     (blockFilter === 'all' || item.blockId === blockFilter) &&
     (item.type.name.toLowerCase().includes(query.toLowerCase()) ||
-      item.type.description.toLowerCase().includes(query.toLowerCase()))
+      (item.type.description ?? '').toLowerCase().includes(query.toLowerCase()))
   ), [query, blockFilter]);
   const detail = selected ? (() => {
     const block = nanocoreSpec.blocks.find((item) => item.id === selected.blockId);
