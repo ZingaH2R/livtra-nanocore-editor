@@ -1,5 +1,6 @@
 name: Deploy preview to GitHub Pages
 
+# Publishes the feature branch as the repository's Pages site. This never updates main.
 on:
   push:
     branches:
